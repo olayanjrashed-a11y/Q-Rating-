@@ -30,13 +30,25 @@ svg text{fill:var(--tx);font-family:inherit}
 <div id="app" class="mu">جارٍ التحميل…</div>
 </main>
 <script>
-const API="https://script.google.com/macros/s/AKfycbzYTEkHkZvFvfnenGDMQGDpQidMKwZ-OAYdg5CBDewK0gy6uL0ydv2KoT0tENmOfleU/exec"; // رابط Apps Script (ينتهي بـ /exec)
-const DEPTS=["كيو كير","كيو تيك","كيو هوم","الأجبان","الملحمة","المطعم","المحبز","الأسماك","الخضار","المستودع"];
-const RN={employee:"موظف",supervisor:"مشرف",cashier:"كاشير",admin:"مسؤول"};
-const ROLES={"موظف":"employee","مشرف":"supervisor","كاشير":"cashier","مسؤول":"admin"};
+const API="https://script.google.com/macros/s/AKfycbwoD5m68vHhWpgg633qneWryRQvWVoBChWAChg9btwhuexUgzzUM8H1EwXh5rUQ_7EC/exec"; // رابط Apps Script (ينتهي بـ /exec)
+const DEPTS=["كيو كير","كيو تيك","كيو هوم","الأجبان","الملحمة","المطعم","المحبز","الأسماك","الخضار","المستودع","قسم الإدخال","قسم الصيانة","الصندوق","مسؤول الكواشير","مسؤول الآي تي","الإدارة","الموارد البشرية HR","الشؤون القانونية"];
+const RN={employee:"موظف",supervisor:"مشرف",cashier:"كاشير رئيسي",deptcashier:"كاشير قسم",admin:"مسؤول"};
+const ROLES={"موظف":"employee","مشرف":"supervisor","كاشير":"cashier","كاشير رئيسي":"cashier","كاشير قسم":"deptcashier","مسؤول":"admin"};
 const ER={bad:"بيانات غير صحيحة",locked:"محاولات كثيرة، حاول بعد 10 دقائق",no:"غير مسموح",busy:"حاول بعد قليل",auth:"انتهت الجلسة، سجّل الدخول"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),avgOf=x=>x.n?x.sum/x.n:0;
+const stars=a=>{const r=Math.round(a);return '<span style="color:var(--gold);white-space:nowrap">'+"★".repeat(r)+'<span style="color:var(--bd)">'+"★".repeat(5-r)+'</span></span> '+a.toFixed(2)};
+let bySel="";
+function viewBy(){
+  const st=stats();if(!st.length)return'<div class="card mu">لا توجد بيانات.</div>';
+  if(!bySel||!st.some(x=>x.tk===bySel))bySel=st[0].tk;
+  const g={};ratings.filter(r=>r.tk===bySel).forEach(r=>{const d=r.rd||"غير محدد",o=g[d]||(g[d]={d:d,sum:0,n:0});o.sum+=r.stars;o.n++});
+  const L=Object.values(g).sort((a,b)=>avgOf(b)-avgOf(a));
+  let h='<div class="card"><h2>تقييم الشخص أو الجهة حسب قسم المقيِّم</h2><select id="bysel">'+st.map(x=>`<option value="${esc(x.tk)}" ${x.tk===bySel?"selected":""}>${esc(x.label)}${x.dept&&x.dept!=="عام"?" – "+esc(x.dept):""}</option>`).join("")+'</select>';
+  h+=`<div class="sc"><svg viewBox="0 0 640 ${L.length*38+10}" width="100%">`;
+  L.forEach((x,i)=>{const y=i*38+6,a=avgOf(x),w=a/5*400,c=a>=4?"#2e9e5b":a>=3?"#e0a100":"#d64545";h+=`<text x="630" y="${y+17}" text-anchor="end" font-size="13">${esc(x.d)} (${x.n})</text><rect x="10" y="${y}" width="${w}" height="24" rx="5" fill="${c}"/><text x="${16+w}" y="${y+17}" font-size="12">${a.toFixed(2)} (${Math.round(a/5*100)}%)</text>`});
+  return h+'</svg></div><p class="mu">أخضر: جيد (4 فأعلى) · أصفر: متوسط · أحمر: ضعيف (أقل من 3). الرقم بين القوسين عدد المقيِّمين من ذلك القسم.</p></div>';
+}
 let tok=sessionStorage.qt||"",me=null,tab="rate",ratings=[],roster=[],sel=new Set(),q="",sent={},T=[],dtop="",cs=0,done=false;
 const cust=location.search.indexOf("c=1")>=0;
 async function call(a,d){const r=await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({a:a,t:tok},d||{}))});const j=await r.json();if(j.err==="auth"){sessionStorage.qt=tok="";me=null;render()}if(j.err)throw new Error(ER[j.err]||j.err);return j}
@@ -51,9 +63,9 @@ function render(){
   const a=$("#app");
   if(cust){a.innerHTML=done?'<div class="card"><h2>شكراً لك 🌟</h2><p class="mu">تم استلام تقييمك.</p></div>':'<div class="card"><h2>قيّم خدمتنا في كيو</h2><div class="st row">'+[1,2,3,4,5].map(n=>`<button data-cs="${n}" class="${cs>=n?"on":""}">★</button>`).join("")+'</div><textarea id="cn" rows="3" placeholder="اكتب ملاحظتك…" style="margin:8px 0"></textarea><button class="pri" id="csend">إرسال</button></div>';return bind()}
   if(!me){a.innerHTML='<div class="card"><h2>تسجيل الدخول</h2><p class="mu">أدخل رقمك الوظيفي وكلمة السر. أول مرة: ما تكتبه الآن يصبح كلمة سرك (4 أحرف على الأقل). نسيتها؟ تواصل مع مسؤول النظام.</p><div class="row"><input type="text" id="en" inputmode="numeric" placeholder="الرقم الوظيفي" style="max-width:200px"><input type="password" id="pw" placeholder="كلمة السر" style="max-width:200px"><button class="pri" id="setme">دخول</button></div></div>';return bind()}
-  const tb=[["rate","تقييم"]];if(me.admin)tb.push(["rank","الترتيب والبحث"],["chart","الشارت والمقارنة"],["mind","المخطط الذهني"],["depts","الأقسام والمشرفون"],["roster","كل الموظفين"]);
+  const tb=[["rate","تقييم"]];if(me.admin)tb.push(["rank","الترتيب والبحث"],["chart","الشارت والمقارنة"],["by","التحليل حسب القسم"],["mind","المخطط الذهني"],["depts","الأقسام والمشرفون"],["roster","كل الموظفين"]);
   let h='<div class="tabs">'+tb.map(([k,v])=>`<button data-t="${k}" class="${tab===k?"on":""}">${v}</button>`).join("")+'<button id="out">خروج</button></div>';
-  h+=tab==="rate"?viewRate():tab==="rank"?viewRank():tab==="chart"?viewChart():tab==="mind"?viewMind():tab==="depts"?viewDepts():viewRoster();
+  h+=tab==="rate"?viewRate():tab==="rank"?viewRank():tab==="chart"?viewChart():tab==="by"?viewBy():tab==="mind"?viewMind():tab==="depts"?viewDepts():viewRoster();
   a.innerHTML=h;bind();
 }
 function viewRate(){
@@ -66,7 +78,7 @@ function viewRate(){
 function viewRank(){
   const st=stats().filter(x=>!q||x.label.includes(q)||x.dept.includes(q));
   let h=`<div class="card"><input type="text" id="q" placeholder="ابحث عن موظف أو قسم…" value="${esc(q)}"><div class="sc" style="margin-top:8px"><table><tr><th>#</th><th>الاسم</th><th>القسم</th><th>المعدل</th><th>العدد</th><th>الملاحظات</th><th>مقارنة</th></tr>`;
-  st.forEach((x,i)=>{h+=`<tr class="${i===0&&!q?"top":""}"><td>${i+1}</td><td>${esc(x.label)}</td><td>${esc(x.dept)}</td><td>${avgOf(x).toFixed(2)}</td><td>${x.n}</td><td>${x.notes.length?esc(x.notes.join(" | ")):"-"}</td><td><input type="checkbox" data-c="${esc(x.tk)}" ${sel.has(x.tk)?"checked":""}></td></tr>`});
+  st.forEach((x,i)=>{h+=`<tr class="${i===0&&!q?"top":""}"><td>${i+1}</td><td>${esc(x.label)}</td><td>${esc(x.dept)}</td><td>${stars(avgOf(x))}</td><td>${x.n}</td><td>${x.notes.length?esc(x.notes.join(" | ")):"-"}</td><td><input type="checkbox" data-c="${esc(x.tk)}" ${sel.has(x.tk)?"checked":""}></td></tr>`});
   h+="</table></div>"+(st.length?"":'<p class="mu">لا توجد تقييمات بعد.</p>')+"</div>";
   return h;
 }
@@ -100,12 +112,12 @@ function viewDepts(){
   let h='<p class="mu">أضف لكل قسم المشرف والموظفين. الموظف يقيّم مشرف قسمه، والمشرف يقيّم موظفي قسمه.</p>';
   DEPTS.forEach((d,i)=>{
     const L=roster.filter(r=>r.dept===d),sv=L.filter(r=>r.role==="supervisor"),ot=L.filter(r=>r.role!=="supervisor");
-    h+=`<div class="card"><h2>${esc(d)}</h2><div>👤 المشرف: <b>${sv.length?sv.map(r=>esc(r.name)).join("، "):"— لم يُحدد —"}</b></div><div class="mu">الموظفون (${ot.length}): ${ot.map(r=>esc(r.name)).join("، ")||"-"}</div><div class="row" style="margin-top:8px"><input type="text" id="dn${i}" placeholder="الاسم" style="flex:1;min-width:120px"><input type="text" id="dm${i}" placeholder="الرقم الوظيفي" style="width:130px"><select id="dr${i}"><option value="supervisor">مشرف</option><option value="employee">موظف</option><option value="cashier">كاشير</option></select><button class="pri" data-addd="${i}">إضافة</button></div></div>`;
+    h+=`<div class="card"><h2>${esc(d)}</h2><div>👤 المشرف: <b>${sv.length?sv.map(r=>esc(r.name)).join("، "):"— لم يُحدد —"}</b></div><div class="mu">الموظفون (${ot.length}): ${ot.map(r=>esc(r.name)).join("، ")||"-"}</div><div class="row" style="margin-top:8px"><input type="text" id="dn${i}" placeholder="الاسم" style="flex:1;min-width:120px"><input type="text" id="dm${i}" placeholder="الرقم الوظيفي" style="width:130px"><select id="dr${i}"><option value="supervisor">مشرف</option><option value="employee">موظف</option><option value="cashier">كاشير رئيسي</option><option value="deptcashier">كاشير قسم</option></select><button class="pri" data-addd="${i}">إضافة</button></div></div>`;
   });
   return h;
 }
 function viewRoster(){
-  let h='<div class="card"><h2>إضافة موظفين</h2><p class="mu">سطر لكل موظف: الاسم، القسم، الدور (موظف / مشرف / كاشير)، الرقم الوظيفي<br>الأقسام: '+DEPTS.join("، ")+'</p><textarea id="bulk" rows="5" placeholder="أحمد علي، الملحمة، موظف&#10;خالد سعد، الملحمة، مشرف"></textarea><div style="margin-top:8px"><button class="pri" id="addb">إضافة</button></div></div><div class="card sc"><table><tr><th>الاسم</th><th>الرقم</th><th>القسم</th><th>الدور</th><th></th></tr>';
+  let h='<div class="card"><h2>إضافة موظفين</h2><p class="mu">سطر لكل موظف: الاسم، القسم، الدور (موظف / مشرف / كاشير رئيسي / كاشير قسم)، الرقم الوظيفي<br>الأقسام: '+DEPTS.join("، ")+'</p><textarea id="bulk" rows="5" placeholder="أحمد علي، الملحمة، موظف&#10;خالد سعد، الملحمة، مشرف"></textarea><div style="margin-top:8px"><button class="pri" id="addb">إضافة</button></div></div><div class="card sc"><table><tr><th>الاسم</th><th>الرقم</th><th>القسم</th><th>الدور</th><th></th></tr>';
   roster.forEach(r=>{h+=`<tr><td>${esc(r.name)}</td><td>${esc(r.empNo||"-")}</td><td>${esc(r.dept)}</td><td>${RN[r.role]}</td><td><button data-rst="${esc(r.empNo||"")}">إعادة كلمة السر</button> <button data-del="${esc(r.id)}">حذف</button></td></tr>`});
   return h+"</table></div>";
 }
@@ -118,6 +130,7 @@ function bind(){
   const ou=$("#out");if(ou)ou.onclick=()=>{sessionStorage.qt=tok="";me=null;render()};
   document.querySelectorAll("[data-cs]").forEach(b=>b.onclick=()=>{cs=+b.dataset.cs;const n=$("#cn").value;render();$("#cn").value=n});
   const cd=$("#csend");if(cd)cd.onclick=()=>go(async()=>{if(!cs){alert("اختر عدد النجوم");return}await call("cust",{stars:cs,note:$("#cn").value});done=true;render()});
+  const bs=$("#bysel");if(bs)bs.onchange=()=>{bySel=bs.value;render()};
   const qi=$("#q");if(qi)qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;render();const n=$("#q");n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll("[data-c]").forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.c):sel.delete(c.dataset.c)});
   const ab=$("#addb");if(ab)ab.onclick=()=>go(async()=>{const rows=$("#bulk").value.split("\n").map(l=>l.split(/[،,]/).map(x=>x.trim())).filter(p=>p[0]&&p[3]).map(p=>[p[3],p[0],p[1],ROLES[p[2]]||"employee"]);await call("addUsers",{rows});await load()});
