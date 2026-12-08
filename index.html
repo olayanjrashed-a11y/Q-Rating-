@@ -37,11 +37,11 @@ const ROLES={"موظف":"employee","مشرف":"supervisor","كاشير":"cashier
 const ER={bad:"بيانات غير صحيحة",locked:"محاولات كثيرة، حاول بعد 10 دقائق",no:"غير مسموح",busy:"حاول بعد قليل",auth:"انتهت الجلسة، سجّل الدخول"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),avgOf=x=>x.n?x.sum/x.n:0;
-let tok=sessionStorage.qt||"",me=null,tab="rate",ratings=[],roster=[],sel=new Set(),q="",sent={},T=[],top="",cs=0,done=false;
+let tok=sessionStorage.qt||"",me=null,tab="rate",ratings=[],roster=[],sel=new Set(),q="",sent={},T=[],dtop="",cs=0,done=false;
 const cust=location.search.indexOf("c=1")>=0;
 async function call(a,d){const r=await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({a:a,t:tok},d||{}))});const j=await r.json();if(j.err==="auth"){sessionStorage.qt=tok="";me=null;render()}if(j.err)throw new Error(ER[j.err]||j.err);return j}
 async function go(f){try{await f()}catch(e){alert(e.message)}}
-async function load(){const j=await call("targets");me=j.me;T=j.targets;top=j.top;sent=j.mine;if(me.admin){const a=await call("admin");ratings=a.ratings;roster=a.users}render()}
+async function load(){const j=await call("targets");me=j.me;T=j.targets;dtop=j.top;sent=j.mine;if(me.admin){const a=await call("admin");ratings=a.ratings;roster=a.users}render()}
 function stats(){
   const m={};
   ratings.forEach(r=>{const o=m[r.tk]||(m[r.tk]={tk:r.tk,label:r.label,dept:r.dept||"عام",sum:0,n:0,notes:[]});o.sum+=r.stars;o.n++;if(r.note)o.notes.push(r.note)});
@@ -57,7 +57,7 @@ function render(){
   a.innerHTML=h;bind();
 }
 function viewRate(){
-  let h=top?`<div class="card ban">🏆 الأعلى تقييماً في قسمك: <b>${esc(top)}</b></div>`:"";
+  let h=dtop?`<div class="card ban">🏆 الأعلى تقييماً في قسمك: <b>${esc(dtop)}</b></div>`:"";
   h+='<p class="mu">تقييماتك سرية ولا يراها إلا مسؤول النظام.</p>';
   T.forEach((t,i)=>{const s=sent[t.k]||{stars:0,note:"",done:false};
     h+=`<div class="card"><div class="mu">${esc(t.g)}</div><h2>${esc(t.l)}</h2><div class="st row">${[1,2,3,4,5].map(n=>`<button data-s="${i}:${n}" class="${s.stars>=n?"on":""}">★</button>`).join("")}</div><textarea rows="2" data-n="${i}" placeholder="اكتب ملاحظتك…">${esc(s.note||"")}</textarea><div class="row" style="margin-top:8px"><button class="pri" data-send="${i}">${s.done?"تحديث التقييم":"إرسال"}</button>${s.done?'<span class="mu">✓ تم الإرسال</span>':""}</div></div>`});
